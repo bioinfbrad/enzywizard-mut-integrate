@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Tuple
 
+from ..utils.common_utils import get_optimized_filename
 from ..utils.logging_utils import Logger
 from ..utils.integrate_utils import AA_CLASS_COUNT_FIELD_MAPPING,AA_NAME_COUNT_FIELD_MAPPING,AA_SS_COUNT_FIELD_MAPPING,INTERACTION_ORDER,add_count_statistics_to_overall,build_lookup_by_residue,build_protein_derived_statistics,get_clean_new_residue_list,get_disorder_membership_set,get_hydrophobic_cluster_membership_set,get_pocket_membership_set,interaction_one_hot,node_type_one_hot,residue_key,substrate_key
 from ..utils.sequence_utils import normalize_aa_name_to_one_letter
@@ -613,11 +614,21 @@ def resolve_interaction_node_to_integrated_node(interaction_node: Dict[str, Any]
             return node
 
         if substrate_name_clean.startswith("docked_"):
-            substrate_name_clean = substrate_name_clean[len("docked_"):]
-
-        node = node_lookup.get(("substrate", substrate_name_clean))
-        if node is not None:
-            return node
+            original_name = substrate_name_clean[len("docked_"):]
+            candidates = [
+                candidate
+                for key, candidate in node_lookup.items()
+                if key[0] == "substrate"
+                and (
+                    key[1] == original_name
+                    or get_optimized_filename(f"docked_{key[1]}") == substrate_name_clean
+                )
+            ]
+            if len(candidates) == 1:
+                return candidates[0]
+            if candidates:
+                logger.print(f"[WARNING] Ambiguous docked substrate name: {substrate_name}")
+                return None
 
         logger.print(f"[WARNING] Failed to match substrate node by substrate_name: {substrate_name}")
         return None
